@@ -14,8 +14,8 @@ See [docs/technical-specification.md](docs/technical-specification.md) for the n
 | Spotless plugin | 8.12.0 (Palantir Java Format 2.103.0) |
 | JaCoCo | 0.8.16 |
 | ArchUnit | 1.5.1 |
-| Gradle Git Properties plugin | 4.0.2 |
 | SonarQube Gradle plugin | 7.6.0.18749 |
+| Git metadata | Native `git` Gradle task (SHA-256 compatible) + `springBoot.buildInfo()` |
 | PostgreSQL | 17 (`postgres:17-alpine`) |
 | Node.js / npm | 22.22.0 / 10.9.4 |
 

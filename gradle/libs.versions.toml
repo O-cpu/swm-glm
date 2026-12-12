@@ -6,7 +6,6 @@ spotless = "8.12.0"
 palantirJavaFormat = "2.103.0"
 jacoco = "0.8.16"
 archunit = "1.5.1"
-gitProperties = "4.0.2"
 sonar = "7.6.0.18749"
 
 [libraries]
@@ -16,5 +15,4 @@ archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
 spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "springDependencyManagement" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
-git-properties = { id = "com.gorylenko.gradle-git-properties", version.ref = "gitProperties" }
 sonar = { id = "org.sonarqube", version.ref = "sonar" }
