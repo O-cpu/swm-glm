@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
     alias(libs.plugins.spotless)
+    alias(libs.plugins.openapi.generator)
 }
 
 java {
@@ -25,11 +26,18 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("org.yaml:snakeyaml")
+    implementation(libs.bouncycastle.provider)
+    implementation(libs.springdoc.webmvc.ui)
 
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
@@ -39,6 +47,36 @@ dependencies {
 
 springBoot {
     buildInfo()
+}
+
+val openapiSpecFile = rootProject.layout.projectDirectory.file("openapi/openapi.yaml")
+val openapiGenDir = layout.buildDirectory.dir("generated/openapi")
+
+openApiGenerate {
+    generatorName.set("spring")
+    inputSpec.set(openapiSpecFile.asFile.absolutePath)
+    outputDir.set(openapiGenDir.map { it.asFile.absolutePath })
+    apiPackage.set("com.muster.mieterstrom.web.api")
+    modelPackage.set("com.muster.mieterstrom.web.dto")
+    configOptions.set(
+        mapOf(
+            "interfaceOnly" to "true",
+            "useSpringBoot3" to "true",
+            "useJakartaEe" to "true",
+            "openApiNullable" to "false",
+            "useTags" to "true",
+            "skipDefaultInterface" to "true",
+            "documentationProvider" to "none",
+            "annotationLibrary" to "none",
+            "dateLibrary" to "java8",
+            "useResponseEntity" to "true",
+        ),
+    )
+}
+
+val copyOpenApiSpec = tasks.register<Copy>("copyOpenApiSpec") {
+    from(openapiSpecFile)
+    into(layout.buildDirectory.dir("generated-resources/openapi/openapi"))
 }
 
 // Native git task generating git.properties so both SHA-1 and SHA-256 git repositories work cleanly.
@@ -90,7 +128,13 @@ val generateGitProperties = tasks.register("generateGitProperties") {
 }
 
 sourceSets.named("main") {
+    java.srcDir(openapiGenDir.map { it.dir("src/main/java") })
     resources.srcDir(generateGitProperties)
+    resources.srcDir(copyOpenApiSpec.map { it.destinationDir.parentFile })
+}
+
+tasks.named("compileJava") {
+    dependsOn(tasks.named("openApiGenerate"))
 }
 
 spotless {
@@ -117,4 +161,13 @@ tasks.jacocoTestReport {
         xml.required = true
         html.required = true
     }
+    classDirectories.setFrom(
+        files(
+            classDirectories.files.map {
+                fileTree(it) {
+                    exclude("com/muster/mieterstrom/web/api/**", "com/muster/mieterstrom/web/dto/**")
+                }
+            },
+        ),
+    )
 }

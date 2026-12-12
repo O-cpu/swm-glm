@@ -1,0 +1,31 @@
+extends:
+  - recommended
+
+rules:
+  operation-operationId: error
+  operation-tag-defined: error
+  operation-4xx-response: off
+  no-unused-components: error
+  rule/operation-must-have-tag:
+    subject:
+      type: Operation
+      property: tags
+    assertions:
+      defined: true
+      minLength: 1
+    severity: error
+    message: Every operation must declare at least one tag.
+  rule/operation-must-have-error-response:
+    subject:
+      type: Responses
+    assertions:
+      requireAny:
+        - "400"
+        - "401"
+        - "403"
+        - "404"
+        - "422"
+        - "429"
+        - "500"
+    severity: error
+    message: Every operation must define at least one error response.

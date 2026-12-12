@@ -34,3 +34,86 @@ jobs:
         with:
           name: jacoco-report
           path: backend/build/reports/jacoco/test/jacocoTestReport.xml
+
+  openapi:
+    name: OpenAPI lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Lint OpenAPI 3.1 contract
+        run: npx --yes @redocly/cli@2.91.0 lint openapi/openapi.yaml --config openapi/redocly.yaml
+
+  gitleaks:
+    name: Gitleaks secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  trivy-fs:
+    name: Trivy filesystem scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run Trivy filesystem vulnerability scan
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  sonarcloud:
+    name: SonarCloud quality gate
+    needs: [backend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download JaCoCo report
+        uses: actions/download-artifact@v7
+        with:
+          name: jacoco-report
+          path: backend/build/reports/jacoco/test
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run SonarCloud analysis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+        run: |
+          if [ -z "${SONAR_TOKEN}" ]; then
+            echo "::warning::SONAR_TOKEN secret is not configured yet (see README Operator Launch Checklist). Skipping SonarCloud analysis until configured."
+            exit 0
+          fi
+          PROJECT_KEY="${SONAR_PROJECT_KEY:-${GITHUB_REPOSITORY//\//_}}"
+          ORGANIZATION="${SONAR_ORGANIZATION:-${GITHUB_REPOSITORY_OWNER,,}}"
+          ./gradlew :backend:compileJava :backend:compileTestJava sonar \
+            -Dsonar.projectKey="${PROJECT_KEY}" \
+            -Dsonar.organization="${ORGANIZATION}" \
+            -Dsonar.qualitygate.wait=true

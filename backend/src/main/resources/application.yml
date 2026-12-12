@@ -1,8 +1,15 @@
 spring:
   application:
     name: mieterstrom-platform
+  autoconfigure:
+    exclude:
+      - org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration
+      - org.springdoc.webmvc.core.configuration.MultipleOpenApiSupportConfiguration
   profiles:
     default: local
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   jpa:
     open-in-view: false
     hibernate:
@@ -29,6 +36,28 @@ demo:
   user:
     username: demo-user
     password: ${DEMO_USER_PASSWORD:demo-user123}
+
+auth:
+  jwt:
+    private-key-pem: ${JWT_PRIVATE_KEY_PEM:}
+    public-key-pem: ${JWT_PUBLIC_KEY_PEM:}
+    issuer: mieterstrom-portal
+    audience: mieterstrom-portal
+    access-token-ttl-seconds: 900
+    refresh-token-ttl-seconds: 1209600
+    clock-skew-seconds: 30
+  cookie:
+    secure: false
+  rate-limit:
+    auth-max-requests: 10
+    write-max-requests: 30
+    window-seconds: 900
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+    url: /v3/api-docs
+    disable-swagger-default-url: true
 
 management:
   endpoints:

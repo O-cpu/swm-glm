@@ -7,12 +7,18 @@ palantirJavaFormat = "2.103.0"
 jacoco = "0.8.16"
 archunit = "1.5.1"
 sonar = "7.6.0.18749"
+openapiGenerator = "7.14.0"
+springdoc = "3.2.1"
+bouncycastle = "1.87"
 
 [libraries]
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
 spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "springDependencyManagement" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 sonar = { id = "org.sonarqube", version.ref = "sonar" }
+openapi-generator = { id = "org.openapi.generator", version.ref = "openapiGenerator" }

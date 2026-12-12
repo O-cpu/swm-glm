@@ -2,20 +2,27 @@ package com.muster.mieterstrom;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muster.mieterstrom.auth.internal.DemoUserInitializer;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ContextConfiguration;
 
 @SpringBootTest
 @Import(PostgresTestContainerConfiguration.class)
+@ContextConfiguration(initializers = TestJwtKeys.Initializer.class)
 class SchemaValidationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private DemoUserInitializer demoUserInitializer;
 
     @Test
     void flywayCreatesAllTablesAndSeedsDemoData() {
@@ -45,7 +52,13 @@ class SchemaValidationTest {
         String passwordHash = jdbcTemplate.queryForObject(
                 "SELECT password_hash FROM app_user WHERE id = '00000000-0000-4000-8000-000000000001'", String.class);
         assertThat(username).isEqualTo("demo-user");
-        assertThat(passwordHash).isNull();
+        assertThat(passwordHash).startsWith("$argon2id$");
+
+        // Running DemoUserInitializer again must not overwrite an existing password hash
+        demoUserInitializer.run(new DefaultApplicationArguments());
+        String hashAfterRerun = jdbcTemplate.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = '00000000-0000-4000-8000-000000000001'", String.class);
+        assertThat(hashAfterRerun).isEqualTo(passwordHash);
 
         String contractNumber = jdbcTemplate.queryForObject(
                 "SELECT contract_number FROM contract WHERE id = '00000000-0000-4000-8000-000000000003'", String.class);
