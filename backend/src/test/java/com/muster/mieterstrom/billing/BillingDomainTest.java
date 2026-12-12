@@ -372,6 +372,20 @@ class BillingDomainTest {
         assertThat(InvoicePdfRenderer.maskIban("DE89 3704 0044 0532 0130 00")).isEqualTo("DE89 **** **** **** **30 00");
     }
 
+    @Test
+    void dailyAverageDeltaPercentMatchesGoldenClockAndNullEdges() {
+        assertThat(BillingCalculator.dailyAverageDeltaPercent(
+                        new BigDecimal("85.66"), 10, new BigDecimal("251.30"), 30))
+                .isEqualByComparingTo("2.3");
+        assertThat(BillingCalculator.dailyAverageDeltaPercent(new BigDecimal("0.00"), 0, new BigDecimal("251.30"), 30))
+                .isNull();
+        assertThat(BillingCalculator.dailyAverageDeltaPercent(new BigDecimal("85.66"), 10, new BigDecimal("0.00"), 0))
+                .isNull();
+        assertThat(BillingCalculator.dailyAverageDeltaPercent(
+                        new BigDecimal("70.00"), 10, new BigDecimal("300.00"), 30))
+                .isEqualByComparingTo("-30.0");
+    }
+
     private static List<DayConsumption> generateDays(LocalDate from, LocalDate to) {
         List<DayConsumption> list = new ArrayList<>();
         YearVacations vac = DailyReadingGenerator.vacationsForYear(from.getYear());

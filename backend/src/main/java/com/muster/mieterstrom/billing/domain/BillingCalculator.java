@@ -340,6 +340,16 @@ public final class BillingCalculator {
         return current.subtract(prior).multiply(HUNDRED).divide(prior, 1, RoundingMode.HALF_UP);
     }
 
+    public static @Nullable BigDecimal dailyAverageDeltaPercent(
+            BigDecimal currentKwh, int currentDays, BigDecimal previousKwh, int previousDays) {
+        if (currentDays <= 0 || previousDays <= 0 || previousKwh.signum() == 0) {
+            return null;
+        }
+        BigDecimal numerator = currentKwh.multiply(BigDecimal.valueOf(previousDays));
+        BigDecimal denominator = previousKwh.multiply(BigDecimal.valueOf(currentDays));
+        return numerator.subtract(denominator).multiply(HUNDRED).divide(denominator, 1, RoundingMode.HALF_UP);
+    }
+
     public static BigDecimal round2(BigDecimal value) {
         return value.setScale(2, RoundingMode.HALF_UP);
     }

@@ -26,4 +26,6 @@ public interface BillingQuery {
     List<DayConsumptionSummary> aggregateDaysOfMonth(YearMonth yearMonth, Clock clock);
 
     List<YearConsumptionSummary> listYearConsumptions(Clock clock);
+
+    DashboardBillingSnapshot dashboardSnapshot(Clock clock);
 }

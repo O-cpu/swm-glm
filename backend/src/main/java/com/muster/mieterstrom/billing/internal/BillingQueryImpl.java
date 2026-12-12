@@ -1,6 +1,7 @@
 package com.muster.mieterstrom.billing.internal;
 
 import com.muster.mieterstrom.billing.api.BillingQuery;
+import com.muster.mieterstrom.billing.api.DashboardBillingSnapshot;
 import com.muster.mieterstrom.billing.api.DayConsumptionSummary;
 import com.muster.mieterstrom.billing.api.InvoiceDetail;
 import com.muster.mieterstrom.billing.api.InvoiceListResult;
@@ -33,6 +34,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -234,6 +236,90 @@ public class BillingQueryImpl implements BillingQuery {
             result.add(new YearConsumptionSummary(year, yearAgg, months));
         }
         return List.copyOf(result);
+    }
+
+    @Override
+    public DashboardBillingSnapshot dashboardSnapshot(Clock clock) {
+        LocalDate todayBerlin = todayBerlin(clock);
+        YearMonth currentYm = YearMonth.from(todayBerlin);
+        YearMonth previousYm = currentYm.minusMonths(1);
+
+        InvoiceListResult invoiceList = listInvoices(clock);
+        InvoiceSummary lastInvoice =
+                invoiceList.invoices().isEmpty() ? null : invoiceList.invoices().getFirst();
+
+        InvoiceSummary nextOpen = invoiceList.invoices().stream()
+                .filter(inv -> inv.status() != InvoiceStatus.PAID)
+                .min(Comparator.comparing(InvoiceSummary::collectionOn))
+                .orElse(null);
+
+        String openInvoiceNumber = nextOpen != null ? nextOpen.invoiceNumber() : null;
+        DashboardBillingSnapshot.NextCollectionInfo nextCollection = nextOpen != null
+                ? new DashboardBillingSnapshot.NextCollectionInfo(
+                        nextOpen.collectionOn(), nextOpen.grossAmount(), nextOpen.invoiceNumber(), nextOpen.status())
+                : null;
+
+        List<YearConsumptionSummary> years = listYearConsumptions(clock);
+        Map<YearMonth, MonthConsumptionSummary> byMonth = new LinkedHashMap<>();
+        List<MonthConsumptionSummary> completeMonths = new ArrayList<>();
+        for (YearConsumptionSummary yearSummary : years) {
+            for (MonthConsumptionSummary monthSummary : yearSummary.months()) {
+                byMonth.put(monthSummary.yearMonth(), monthSummary);
+                if (monthSummary.aggregate().complete()) {
+                    completeMonths.add(monthSummary);
+                }
+            }
+        }
+
+        MonthConsumptionSummary currentMonth = byMonth.containsKey(currentYm)
+                ? byMonth.get(currentYm)
+                : new MonthConsumptionSummary(currentYm, aggregateMonth(currentYm, clock));
+
+        MonthConsumptionSummary previousMonth = null;
+        if (!previousYm.isBefore(BillingConstants.FIRST_BILLING_MONTH)) {
+            previousMonth = byMonth.containsKey(previousYm)
+                    ? byMonth.get(previousYm)
+                    : new MonthConsumptionSummary(previousYm, aggregateMonth(previousYm, clock));
+        }
+
+        BigDecimal dailyAvgDelta = null;
+        if (previousMonth != null && previousMonth.aggregate().complete()) {
+            dailyAvgDelta = BillingCalculator.dailyAverageDeltaPercent(
+                    currentMonth.aggregate().consumptionKwh(),
+                    currentMonth.aggregate().days(),
+                    previousMonth.aggregate().consumptionKwh(),
+                    previousMonth.aggregate().days());
+        }
+
+        int currentYear = todayBerlin.getYear();
+        YearConsumptionSummary currentYearSummary =
+                years.stream().filter(y -> y.year() == currentYear).findFirst().orElse(null);
+        BigDecimal yearSavings =
+                currentYearSummary != null ? currentYearSummary.aggregate().savingsGross() : BillingCalculator.ZERO_2;
+        BigDecimal yearPv =
+                currentYearSummary != null ? currentYearSummary.aggregate().pvKwh() : BillingCalculator.ZERO_2;
+        BigDecimal yearConsumption =
+                currentYearSummary != null ? currentYearSummary.aggregate().consumptionKwh() : BillingCalculator.ZERO_2;
+
+        int chartStart = Math.max(0, completeMonths.size() - 12);
+        List<MonthConsumptionSummary> chartMonths =
+                List.copyOf(completeMonths.subList(chartStart, completeMonths.size()));
+
+        return new DashboardBillingSnapshot(
+                invoiceList.openCount(),
+                invoiceList.openGrossAmount(),
+                openInvoiceNumber,
+                nextCollection,
+                currentMonth,
+                previousMonth,
+                dailyAvgDelta,
+                currentYear,
+                yearSavings,
+                yearPv,
+                yearConsumption,
+                currentTariff(clock),
+                lastInvoice,
+                chartMonths);
     }
 
     private InvoiceDetail toDetail(InvoiceEntity entity, LocalDate todayBerlin, Clock clock) {

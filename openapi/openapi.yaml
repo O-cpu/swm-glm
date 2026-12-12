@@ -17,6 +17,16 @@ servers:
 tags:
   - name: Auth
     description: Authentication, token refresh, logout, and password validation
+  - name: Dashboard
+    description: Overview dashboard read model
+  - name: Consumption
+    description: Yearly, monthly, and daily consumption and cost aggregates
+  - name: Invoices
+    description: Immutable monthly invoices and on-demand PDF downloads
+  - name: Account
+    description: Tenant account, contract, meter metadata, and read-only write validation
+  - name: Content
+    description: Support contact information and German FAQ
   - name: Public
     description: Unauthenticated service build metadata
 
@@ -161,6 +171,284 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/v1/dashboard:
+    get:
+      operationId: getDashboard
+      summary: Get dashboard overview read model
+      description: >
+        Returns the single read model required by the Übersicht page, including open items,
+        next collection, current and previous month aggregates, YTD savings, tariff, last invoice,
+        12 complete chart months, 30-day PV sparkline, and fixed-order notifications.
+      tags:
+        - Dashboard
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/consumption/years:
+    get:
+      operationId: listConsumptionYears
+      summary: List consumption aggregates by year and month
+      description: >
+        Returns every calendar year with at least one available day in ascending order,
+        each with its summed year aggregate and monthly aggregates.
+      tags:
+        - Consumption
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Yearly and monthly consumption aggregates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumptionYearsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/consumption/months/{yearMonth}:
+    get:
+      operationId: getConsumptionMonth
+      summary: Get monthly consumption aggregate and daily breakdown
+      description: >
+        Returns the monthly aggregate and available daily aggregates for the given YYYY-MM month.
+        Returns 404 for future months, months before 2025-01, or months with no available days.
+      tags:
+        - Consumption
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: yearMonth
+          in: path
+          required: true
+          description: Calendar month in YYYY-MM format.
+          schema:
+            type: string
+            pattern: "^\\d{4}-\\d{2}$"
+      responses:
+        "200":
+          description: Monthly consumption aggregate and daily breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumptionMonthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/consumption/days/{date}:
+    get:
+      operationId: getConsumptionDay
+      summary: Get single-day consumption aggregate
+      description: >
+        Returns the energy-only aggregate for one available calendar day (YYYY-MM-DD).
+        Returns 404 for dates before 2025-01-01 or after the last available day.
+      tags:
+        - Consumption
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: Calendar date in YYYY-MM-DD format.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Daily consumption aggregate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumptionDayResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/invoices:
+    get:
+      operationId: listInvoices
+      summary: List all issued monthly invoices
+      description: >
+        Returns all issued invoices sorted newest billing month first, together with
+        open count, open gross sum, and paid gross sum.
+      tags:
+        - Invoices
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Invoice list and summary totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/invoices/{invoiceNumber}:
+    get:
+      operationId: getInvoice
+      summary: Get full detail for one invoice
+      description: >
+        Returns immutable invoice totals, meter readings, prior-year comparison, line items,
+        and applicable tariff snapshot.
+      tags:
+        - Invoices
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/InvoiceNumberPath"
+      responses:
+        "200":
+          description: Invoice detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceDetailResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/invoices/{invoiceNumber}/pdf:
+    get:
+      operationId: downloadInvoice
+      summary: Download A4 invoice PDF
+      description: >
+        Renders the German A4 invoice PDF on demand using Apache PDFBox with embedded fonts.
+      tags:
+        - Invoices
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/InvoiceNumberPath"
+      responses:
+        "200":
+          description: Generated A4 invoice PDF
+          headers:
+            Content-Disposition:
+              description: Attachment filename in the format Rechnung_RE-YYYY-MM.pdf
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/account:
+    get:
+      operationId: getAccount
+      summary: Get tenant account, contract, meter, payment, and current tariff
+      description: Returns master data for the demo tenant account, including full demo IBAN.
+      tags:
+        - Account
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Tenant account details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/account/payment-details:
+    post:
+      operationId: updatePaymentDetails
+      summary: Validate payment detail changes (read-only demo)
+      description: >
+        Validates paymentMethod, invoiceDelivery, accountHolder, and ISO 13616 mod-97 IBAN
+        (when SEPA_DIRECT_DEBIT), collecting all field errors. Valid payloads return
+        403 DEMO_READ_ONLY without modifying stored data.
+      tags:
+        - Account
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentDetailsRequest"
+      responses:
+        "204":
+          description: Payment details updated (not reached in read-only demo)
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ForbiddenDemoReadOnly"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/account/termination:
+    post:
+      operationId: requestTermination
+      summary: Request contract termination (read-only demo)
+      description: Always returns 403 DEMO_READ_ONLY in the public demo deployment.
+      tags:
+        - Account
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Termination submitted (not reached in read-only demo)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ForbiddenDemoReadOnly"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/content/support:
+    get:
+      operationId: getSupportContent
+      summary: Get support contact details and German FAQ
+      description: Returns MUSTER company GmbH demo support contact information and normative German FAQ entries.
+      tags:
+        - Content
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Support contact and FAQ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportContentResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/v1/public/build:
     get:
       operationId: getBuildInfo
@@ -196,6 +484,14 @@ components:
         type: string
         enum:
           - body
+    InvoiceNumberPath:
+      name: invoiceNumber
+      in: path
+      required: true
+      description: Invoice identifier in the format RE-YYYY-MM.
+      schema:
+        type: string
+        pattern: "^RE-\\d{4}-\\d{2}$"
 
   responses:
     BadRequest:
@@ -212,6 +508,12 @@ components:
             $ref: "#/components/schemas/ProblemResponse"
     ForbiddenDemoReadOnly:
       description: Valid write request rejected because this deployment is a read-only demo
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemResponse"
+    NotFound:
+      description: Unknown invoice or unavailable date/month
       content:
         application/problem+json:
           schema:
@@ -252,6 +554,49 @@ components:
         - NOT_FOUND
         - VALIDATION_ERROR
         - RATE_LIMITED
+
+    InvoiceStatus:
+      type: string
+      enum:
+        - OPEN
+        - DIRECT_DEBIT_ANNOUNCED
+        - PAID
+
+    InvoiceLineType:
+      type: string
+      enum:
+        - ENERGY
+        - BASE
+
+    NotificationType:
+      type: string
+      enum:
+        - INVOICE
+        - COLLECTION
+        - METER
+        - PRICE_CHANGE
+
+    ContractStatus:
+      type: string
+      enum:
+        - ACTIVE
+
+    NoticePeriod:
+      type: string
+      enum:
+        - ONE_MONTH_TO_MONTH_END
+
+    PaymentMethod:
+      type: string
+      enum:
+        - SEPA_DIRECT_DEBIT
+        - BANK_TRANSFER
+
+    InvoiceDelivery:
+      type: string
+      enum:
+        - EMAIL
+        - POSTAL
 
     FieldError:
       type: object
@@ -381,3 +726,759 @@ components:
         time:
           type: string
           format: date-time
+
+    PeriodAggregateResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - from
+        - to
+        - days
+        - complete
+        - invoiced
+        - provisional
+        - includesBasePrice
+        - consumptionKwh
+        - pvKwh
+        - gridKwh
+        - pvSharePercent
+        - energyCostGross
+        - baseCostGross
+        - totalCostGross
+        - counterfactualGross
+        - savingsGross
+        - effectivePriceGrossCt
+        - co2Kg
+        - invoiceNumber
+        - invoiceExpectedOn
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        days:
+          type: integer
+          format: int32
+        complete:
+          type: boolean
+        invoiced:
+          type: boolean
+        provisional:
+          type: boolean
+        includesBasePrice:
+          type: boolean
+        consumptionKwh:
+          type: string
+        pvKwh:
+          type: string
+        gridKwh:
+          type: string
+        pvSharePercent:
+          type: string
+        energyCostGross:
+          type: string
+        baseCostGross:
+          type: string
+        totalCostGross:
+          type: string
+        counterfactualGross:
+          type: string
+        savingsGross:
+          type: string
+        effectivePriceGrossCt:
+          type: string
+        co2Kg:
+          type: string
+        invoiceNumber:
+          type:
+            - string
+            - "null"
+        invoiceExpectedOn:
+          type:
+            - string
+            - "null"
+          format: date
+
+    TariffResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - validFrom
+        - energyPriceGrossCt
+        - basePriceGross
+        - referenceName
+        - referenceEnergyPriceGrossCt
+        - referenceBasePriceGross
+        - capPercent
+        - vatPercent
+      properties:
+        name:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        energyPriceGrossCt:
+          type: string
+        basePriceGross:
+          type: string
+        referenceName:
+          type: string
+        referenceEnergyPriceGrossCt:
+          type: string
+        referenceBasePriceGross:
+          type: string
+        capPercent:
+          type: string
+        vatPercent:
+          type: string
+
+    InvoiceSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - invoiceNumber
+        - billingMonth
+        - periodStart
+        - periodEnd
+        - issuedOn
+        - collectionOn
+        - status
+        - consumptionKwh
+        - pvKwh
+        - gridKwh
+        - netAmount
+        - vatAmount
+        - grossAmount
+        - savingsGross
+      properties:
+        invoiceNumber:
+          type: string
+        billingMonth:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        issuedOn:
+          type: string
+          format: date
+        collectionOn:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/InvoiceStatus"
+        consumptionKwh:
+          type: string
+        pvKwh:
+          type: string
+        gridKwh:
+          type: string
+        netAmount:
+          type: string
+        vatAmount:
+          type: string
+        grossAmount:
+          type: string
+        savingsGross:
+          type: string
+
+    InvoiceLineResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - position
+        - lineType
+        - description
+        - periodStart
+        - periodEnd
+        - quantity
+        - unit
+        - unitPriceNet
+        - netAmount
+      properties:
+        position:
+          type: integer
+          format: int32
+        lineType:
+          $ref: "#/components/schemas/InvoiceLineType"
+        description:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        quantity:
+          type: string
+        unit:
+          type: string
+        unitPriceNet:
+          type: string
+        netAmount:
+          type: string
+
+    InvoiceListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - openCount
+        - openGrossAmount
+        - paidGrossAmount
+        - invoices
+      properties:
+        openCount:
+          type: integer
+          format: int32
+        openGrossAmount:
+          type: string
+        paidGrossAmount:
+          type: string
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceSummaryResponse"
+
+    InvoiceDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - invoiceNumber
+        - billingMonth
+        - periodStart
+        - periodEnd
+        - issuedOn
+        - collectionOn
+        - status
+        - consumptionKwh
+        - pvKwh
+        - gridKwh
+        - netAmount
+        - vatAmount
+        - grossAmount
+        - savingsGross
+        - meterNumber
+        - maloId
+        - meterStartKwh
+        - meterEndKwh
+        - priorYearKwh
+        - priorYearDeltaPercent
+        - lines
+        - tariff
+        - counterfactualGross
+      properties:
+        invoiceNumber:
+          type: string
+        billingMonth:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        issuedOn:
+          type: string
+          format: date
+        collectionOn:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/InvoiceStatus"
+        consumptionKwh:
+          type: string
+        pvKwh:
+          type: string
+        gridKwh:
+          type: string
+        netAmount:
+          type: string
+        vatAmount:
+          type: string
+        grossAmount:
+          type: string
+        savingsGross:
+          type: string
+        meterNumber:
+          type: string
+        maloId:
+          type: string
+        meterStartKwh:
+          type: string
+        meterEndKwh:
+          type: string
+        priorYearKwh:
+          type:
+            - string
+            - "null"
+        priorYearDeltaPercent:
+          type:
+            - string
+            - "null"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceLineResponse"
+        tariff:
+          $ref: "#/components/schemas/TariffResponse"
+        counterfactualGross:
+          type: string
+
+    MonthAggregateItem:
+      type: object
+      additionalProperties: false
+      required:
+        - yearMonth
+        - aggregate
+      properties:
+        yearMonth:
+          type: string
+        aggregate:
+          $ref: "#/components/schemas/PeriodAggregateResponse"
+
+    DayAggregateItem:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - aggregate
+      properties:
+        date:
+          type: string
+          format: date
+        aggregate:
+          $ref: "#/components/schemas/PeriodAggregateResponse"
+
+    YearAggregateItem:
+      type: object
+      additionalProperties: false
+      required:
+        - year
+        - aggregate
+        - months
+      properties:
+        year:
+          type: integer
+          format: int32
+        aggregate:
+          $ref: "#/components/schemas/PeriodAggregateResponse"
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthAggregateItem"
+
+    ConsumptionYearsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - years
+      properties:
+        years:
+          type: array
+          items:
+            $ref: "#/components/schemas/YearAggregateItem"
+
+    ConsumptionMonthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - yearMonth
+        - aggregate
+        - days
+      properties:
+        yearMonth:
+          type: string
+        aggregate:
+          $ref: "#/components/schemas/PeriodAggregateResponse"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayAggregateItem"
+
+    ConsumptionDayResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - aggregate
+      properties:
+        date:
+          type: string
+          format: date
+        aggregate:
+          $ref: "#/components/schemas/PeriodAggregateResponse"
+
+    DashboardHeaderSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - fullName
+        - customerNumber
+        - contractNumber
+        - serviceAddress
+      properties:
+        fullName:
+          type: string
+        customerNumber:
+          type: string
+        contractNumber:
+          type: string
+        serviceAddress:
+          type: string
+
+    OpenItemsSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - count
+        - grossAmount
+        - invoiceNumber
+      properties:
+        count:
+          type: integer
+          format: int32
+        grossAmount:
+          type: string
+        invoiceNumber:
+          type:
+            - string
+            - "null"
+
+    NextCollectionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - grossAmount
+        - invoiceNumber
+        - status
+      properties:
+        date:
+          type: string
+          format: date
+        grossAmount:
+          type: string
+        invoiceNumber:
+          type: string
+        status:
+          $ref: "#/components/schemas/InvoiceStatus"
+
+    DashboardYearSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - year
+        - savingsGross
+        - pvKwh
+        - consumptionKwh
+      properties:
+        year:
+          type: integer
+          format: int32
+        savingsGross:
+          type: string
+        pvKwh:
+          type: string
+        consumptionKwh:
+          type: string
+
+    RecentPvPoint:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - pvKwh
+      properties:
+        date:
+          type: string
+          format: date
+        pvKwh:
+          type: string
+
+    NotificationItem:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - date
+        - text
+        - invoiceNumber
+        - grossAmount
+      properties:
+        type:
+          $ref: "#/components/schemas/NotificationType"
+        date:
+          type: string
+          format: date
+        text:
+          type: string
+        invoiceNumber:
+          type:
+            - string
+            - "null"
+        grossAmount:
+          type:
+            - string
+            - "null"
+
+    DashboardResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - asOf
+        - generatedAt
+        - header
+        - openItems
+        - nextCollection
+        - currentMonth
+        - previousMonth
+        - dailyAverageDeltaPercent
+        - year
+        - tariff
+        - lastInvoice
+        - chartMonths
+        - recentPv
+        - notifications
+      properties:
+        asOf:
+          type: string
+          format: date
+        generatedAt:
+          type: string
+          format: date-time
+        header:
+          $ref: "#/components/schemas/DashboardHeaderSummary"
+        openItems:
+          $ref: "#/components/schemas/OpenItemsSummary"
+        nextCollection:
+          oneOf:
+            - $ref: "#/components/schemas/NextCollectionSummary"
+            - type: "null"
+        currentMonth:
+          $ref: "#/components/schemas/MonthAggregateItem"
+        previousMonth:
+          oneOf:
+            - $ref: "#/components/schemas/MonthAggregateItem"
+            - type: "null"
+        dailyAverageDeltaPercent:
+          type:
+            - string
+            - "null"
+        year:
+          $ref: "#/components/schemas/DashboardYearSummary"
+        tariff:
+          $ref: "#/components/schemas/TariffResponse"
+        lastInvoice:
+          oneOf:
+            - $ref: "#/components/schemas/InvoiceSummaryResponse"
+            - type: "null"
+        chartMonths:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthAggregateItem"
+        recentPv:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentPvPoint"
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationItem"
+
+    CustomerInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - customerNumber
+        - fullName
+        - street
+        - postalCode
+        - city
+        - email
+      properties:
+        customerNumber:
+          type: string
+        fullName:
+          type: string
+        street:
+          type: string
+        postalCode:
+          type: string
+        city:
+          type: string
+        email:
+          type: string
+          format: email
+
+    ContractInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - contractNumber
+        - startDate
+        - status
+        - tariffName
+        - noticePeriod
+      properties:
+        contractNumber:
+          type: string
+        startDate:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/ContractStatus"
+        tariffName:
+          type: string
+        noticePeriod:
+          $ref: "#/components/schemas/NoticePeriod"
+
+    MeterInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - meterNumber
+        - maloId
+        - lastReadingDate
+        - lastReadingKwh
+      properties:
+        meterNumber:
+          type: string
+        maloId:
+          type: string
+        lastReadingDate:
+          type:
+            - string
+            - "null"
+          format: date
+        lastReadingKwh:
+          type:
+            - string
+            - "null"
+
+    PaymentInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - paymentMethod
+        - accountHolder
+        - iban
+        - mandateReference
+        - mandateSignedOn
+        - invoiceDelivery
+      properties:
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        accountHolder:
+          type: string
+        iban:
+          type: string
+        mandateReference:
+          type: string
+        mandateSignedOn:
+          type: string
+          format: date
+        invoiceDelivery:
+          $ref: "#/components/schemas/InvoiceDelivery"
+
+    AccountResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - customer
+        - contract
+        - meter
+        - payment
+        - tariff
+      properties:
+        customer:
+          $ref: "#/components/schemas/CustomerInfo"
+        contract:
+          $ref: "#/components/schemas/ContractInfo"
+        meter:
+          $ref: "#/components/schemas/MeterInfo"
+        payment:
+          $ref: "#/components/schemas/PaymentInfo"
+        tariff:
+          $ref: "#/components/schemas/TariffResponse"
+
+    PaymentDetailsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        paymentMethod:
+          type:
+            - string
+            - "null"
+          description: Expected SEPA_DIRECT_DEBIT or BANK_TRANSFER.
+        accountHolder:
+          type:
+            - string
+            - "null"
+        iban:
+          type:
+            - string
+            - "null"
+        invoiceDelivery:
+          type:
+            - string
+            - "null"
+          description: Expected EMAIL or POSTAL.
+
+    SupportContactInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - supplierName
+        - street
+        - postalCode
+        - city
+        - email
+        - phone
+        - serviceHours
+      properties:
+        supplierName:
+          type: string
+        street:
+          type: string
+        postalCode:
+          type: string
+        city:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        serviceHours:
+          type: string
+
+    FaqItem:
+      type: object
+      additionalProperties: false
+      required:
+        - question
+        - answer
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+
+    SupportContentResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - contact
+        - faq
+      properties:
+        contact:
+          $ref: "#/components/schemas/SupportContactInfo"
+        faq:
+          type: array
+          items:
+            $ref: "#/components/schemas/FaqItem"
