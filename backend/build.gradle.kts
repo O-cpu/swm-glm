@@ -32,6 +32,7 @@ dependencies {
     implementation("org.yaml:snakeyaml")
     implementation(libs.bouncycastle.provider)
     implementation(libs.springdoc.webmvc.ui)
+    implementation(libs.pdfbox)
 
     runtimeOnly("org.postgresql:postgresql")
 

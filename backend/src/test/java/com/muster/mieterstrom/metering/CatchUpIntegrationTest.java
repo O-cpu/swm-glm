@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.muster.mieterstrom.PostgresTestContainerConfiguration;
 import com.muster.mieterstrom.TestJwtKeys;
+import com.muster.mieterstrom.billing.api.InvoiceCatchUp;
 import com.muster.mieterstrom.catchup.CatchUpCoordinator;
 import com.muster.mieterstrom.catchup.CatchUpReadinessHealthIndicator;
 import com.muster.mieterstrom.catchup.CatchUpSummary;
@@ -54,6 +55,9 @@ class CatchUpIntegrationTest {
     private ReadingCatchUp readingCatchUp;
 
     @Autowired
+    private InvoiceCatchUp invoiceCatchUp;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
@@ -74,6 +78,7 @@ class CatchUpIntegrationTest {
         CatchUpCoordinator freshCoordinator = new CatchUpCoordinator(
                 readingCatchUp,
                 readingQuery,
+                invoiceCatchUp,
                 jdbcTemplate,
                 transactionManager,
                 fixedClock("2026-12-11T10:15:00+01:00"));
@@ -239,6 +244,8 @@ class CatchUpIntegrationTest {
     }
 
     private void resetMeteringTables() {
+        jdbcTemplate.update("DELETE FROM invoice_line");
+        jdbcTemplate.update("DELETE FROM invoice");
         jdbcTemplate.update("DELETE FROM daily_reading");
         jdbcTemplate.update("UPDATE generation_state SET last_reading_date = NULL, last_run_at = NULL WHERE id = 1");
     }

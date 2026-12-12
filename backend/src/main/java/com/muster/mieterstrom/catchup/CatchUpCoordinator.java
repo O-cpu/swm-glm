@@ -1,5 +1,6 @@
 package com.muster.mieterstrom.catchup;
 
+import com.muster.mieterstrom.billing.api.InvoiceCatchUp;
 import com.muster.mieterstrom.metering.api.GenerationStateSnapshot;
 import com.muster.mieterstrom.metering.api.ReadingCatchUp;
 import com.muster.mieterstrom.metering.api.ReadingCatchUpResult;
@@ -25,6 +26,7 @@ public class CatchUpCoordinator {
 
     private final ReadingCatchUp readingCatchUp;
     private final ReadingQuery readingQuery;
+    private final InvoiceCatchUp invoiceCatchUp;
     private final JdbcTemplate jdbcTemplate;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
@@ -33,11 +35,13 @@ public class CatchUpCoordinator {
     public CatchUpCoordinator(
             ReadingCatchUp readingCatchUp,
             ReadingQuery readingQuery,
+            InvoiceCatchUp invoiceCatchUp,
             JdbcTemplate jdbcTemplate,
             PlatformTransactionManager transactionManager,
             Clock clock) {
         this.readingCatchUp = readingCatchUp;
         this.readingQuery = readingQuery;
+        this.invoiceCatchUp = invoiceCatchUp;
         this.jdbcTemplate = jdbcTemplate;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
@@ -48,7 +52,7 @@ public class CatchUpCoordinator {
             jdbcTemplate.query("SELECT pg_advisory_xact_lock(?)", rs -> null, ADVISORY_LOCK_KEY);
 
             ReadingCatchUpResult readingResult = readingCatchUp.catchUpReadings(targetClock);
-            int invoicesInserted = 0;
+            int invoicesInserted = invoiceCatchUp.catchUpInvoices(targetClock);
 
             readingCatchUp.recordGenerationState(readingResult.effectiveLastReadingDate(), targetClock.instant());
 

@@ -16,6 +16,7 @@ See [docs/technical-specification.md](docs/technical-specification.md) for the n
 | Springdoc OpenAPI WebMVC UI | 3.2.1 (serves `openapi/openapi.yaml` at `/v3/api-docs` & `/swagger-ui`) |
 | Redocly CLI | `@redocly/cli@2.91.0` |
 | Bouncy Castle (`bcprov-jdk18on`) | 1.87 (Argon2id runtime for `Argon2PasswordEncoder`) |
+| Apache PDFBox | 3.0.8 (with embedded Liberation Sans TTF, SIL OFL) |
 | Spotless plugin | 8.12.0 (Palantir Java Format 2.103.0) |
 | JaCoCo | 0.8.16 |
 | ArchUnit | 1.5.1 |
