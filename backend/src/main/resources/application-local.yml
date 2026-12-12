@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/mieterstrom}
+    username: ${DATABASE_USERNAME:mieterstrom}
+    password: ${DATABASE_PASSWORD:mieterstrom-local-dev}
+  jpa:
+    show-sql: true
+
+auth:
+  cookie:
+    secure: false
