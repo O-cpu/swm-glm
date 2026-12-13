@@ -19,6 +19,8 @@ frontend/.tanstack/
 # Secrets / local env / generated PEM keys
 .env
 .env.*
+!.env.example
+!deploy/.env.example
 *.pem
 *.key
 deploy/.env

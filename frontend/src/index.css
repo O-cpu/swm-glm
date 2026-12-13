@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 150 22% 97%;
+    --foreground: 168 34% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 168 34% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 168 34% 10%;
+    --primary: 167 73% 22%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 158 26% 94%;
+    --secondary-foreground: 167 40% 16%;
+    --muted: 158 20% 95%;
+    --muted-foreground: 168 10% 41%;
+    --accent: 156 34% 91%;
+    --accent-foreground: 167 50% 18%;
+    --destructive: 8 74% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 156 18% 89%;
+    --input: 156 18% 89%;
+    --ring: 167 60% 30%;
+    --solar: 92 58% 57%;
+    --solar-soft: 90 58% 72%;
+    --grid-ink: 172 13% 34%;
+    --positive: 160 58% 31%;
+    --warning: 30 78% 46%;
+    --radius: 1rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-background font-body text-foreground antialiased;
+  }
+}
+
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

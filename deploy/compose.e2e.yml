@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: mieterstrom
+      POSTGRES_USER: mieterstrom
+      POSTGRES_PASSWORD: mieterstrom-e2e-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mieterstrom -d mieterstrom"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  backend:
+    image: ${BACKEND_IMAGE:-mieterstrom-backend:e2e}
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-e2e}
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: e2e
+      DEMO_CLOCK: "2026-12-11T10:15:00+01:00"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/mieterstrom
+      DATABASE_USERNAME: mieterstrom
+      DATABASE_PASSWORD: mieterstrom-e2e-password
+      JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:?JWT_PRIVATE_KEY_PEM must be set}
+      JWT_PUBLIC_KEY_PEM: ${JWT_PUBLIC_KEY_PEM:?JWT_PUBLIC_KEY_PEM must be set}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/bin/bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '\"UP\"'",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+      start_period: 10s
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-mieterstrom-frontend:e2e}
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ./Caddyfile.e2e:/etc/caddy/Caddyfile:ro
+    depends_on:
+      backend:
+        condition: service_healthy

@@ -1,0 +1,25 @@
+:80 {
+	encode gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+	}
+
+	@actuator path /actuator /actuator/*
+	handle @actuator {
+		respond 404
+	}
+
+	@backend path /api/* /swagger-ui /swagger-ui/* /v3/api-docs /v3/api-docs/*
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		root * /srv
+		try_files {path} {path}/index.html /index.html
+		file_server
+	}
+}

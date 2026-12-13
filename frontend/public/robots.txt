@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /so-funktionierts/
+Allow: /impressum/
+Allow: /datenschutz/
+Disallow: /api/
+Disallow: /verbrauch
+Disallow: /rechnungen
+Disallow: /profil
+Disallow: /support
+
+Sitemap: /sitemap.xml

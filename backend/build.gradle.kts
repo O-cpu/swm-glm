@@ -80,31 +80,45 @@ val copyOpenApiSpec = tasks.register<Copy>("copyOpenApiSpec") {
     into(layout.buildDirectory.dir("generated-resources/openapi/openapi"))
 }
 
-// Native git task generating git.properties so both SHA-1 and SHA-256 git repositories work cleanly.
+// Native git task generating git.properties so both SHA-1 and SHA-256 git repositories work cleanly
+// (and Docker builds without .git / git binary fall back cleanly to build-arg env vars).
 val gitOutputDir = layout.buildDirectory.dir("generated-resources/git")
+val hasGitRepo = rootProject.file(".git").exists()
 val gitCommitAbbrev = providers.environmentVariable("GIT_COMMIT")
     .orElse(
-        providers.exec {
-            commandLine("git", "rev-parse", "--short", "HEAD")
-            workingDir = rootProject.projectDir
-            isIgnoreExitValue = true
-        }.standardOutput.asText.map { it.trim().ifEmpty { "unknown" } },
+        if (hasGitRepo) {
+            providers.exec {
+                commandLine("git", "rev-parse", "--short", "HEAD")
+                workingDir = rootProject.projectDir
+                isIgnoreExitValue = true
+            }.standardOutput.asText.map { it.trim().ifEmpty { "unknown" } }
+        } else {
+            providers.provider { "unknown" }
+        },
     )
 val gitCommitTime = providers.environmentVariable("GIT_COMMIT_TIME")
     .orElse(
-        providers.exec {
-            commandLine("git", "show", "-s", "--format=%cI", "HEAD")
-            workingDir = rootProject.projectDir
-            isIgnoreExitValue = true
-        }.standardOutput.asText.map { it.trim().ifEmpty { Instant.now().toString() } },
+        if (hasGitRepo) {
+            providers.exec {
+                commandLine("git", "show", "-s", "--format=%cI", "HEAD")
+                workingDir = rootProject.projectDir
+                isIgnoreExitValue = true
+            }.standardOutput.asText.map { it.trim().ifEmpty { Instant.now().toString() } }
+        } else {
+            providers.provider { Instant.now().toString() }
+        },
     )
 val gitBranch = providers.environmentVariable("GIT_BRANCH")
     .orElse(
-        providers.exec {
-            commandLine("git", "rev-parse", "--abbrev-ref", "HEAD")
-            workingDir = rootProject.projectDir
-            isIgnoreExitValue = true
-        }.standardOutput.asText.map { it.trim().ifEmpty { "unknown" } },
+        if (hasGitRepo) {
+            providers.exec {
+                commandLine("git", "rev-parse", "--abbrev-ref", "HEAD")
+                workingDir = rootProject.projectDir
+                isIgnoreExitValue = true
+            }.standardOutput.asText.map { it.trim().ifEmpty { "unknown" } }
+        } else {
+            providers.provider { "unknown" }
+        },
     )
 
 val generateGitProperties = tasks.register("generateGitProperties") {
