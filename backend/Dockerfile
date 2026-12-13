@@ -23,7 +23,10 @@ RUN ./gradlew :backend:bootJar --no-daemon -x test \
 FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
-RUN groupadd --system --gid 10001 appuser \
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 appuser \
     && useradd --system --uid 10001 --gid appuser --no-create-home appuser
 
 COPY --from=builder --chown=appuser:appuser /workspace/app.jar /app/app.jar
