@@ -338,6 +338,9 @@ jobs:
 
       - name: Tear down Compose stack
         if: always()
+        env:
+          JWT_PRIVATE_KEY_PEM: teardown
+          JWT_PUBLIC_KEY_PEM: teardown
         run: docker compose -f deploy/compose.e2e.yml down -v
 
   deploy:
