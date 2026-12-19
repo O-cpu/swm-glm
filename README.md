@@ -31,7 +31,7 @@ The demo uses one intentionally public, read-only tenant account. Visitor write 
 | Frontend | TanStack Router / TanStack Query | 1.170.46 / 5.108.7 |
 | Frontend | Tailwind CSS / Recharts / Lucide / Sonner | 3.4.19 / 2.15.4 / 0.475.0 / 2.0.8 |
 | Frontend | Vitest / Playwright / Prettier / ESLint | 5.1.2 / 1.66.0 / 3.10.2 / 9.39.5 |
-| Runtime | PostgreSQL / Caddy | `postgres:17-alpine` / `caddy:2-alpine` |
+| Runtime | PostgreSQL / Caddy | `postgres:17-alpine` / Caddy `v2.11.9` compiled from source, served from `caddy:2-alpine` |
 
 ### Password Hashing (Argon2id)
 
@@ -43,6 +43,16 @@ Passwords are hashed using Spring Security 7.2.0's `Argon2PasswordEncoder.defaul
 - Parallelism: 1
 - Memory: 16384 KiB
 - Iterations: 2
+
+### Container Images & Vulnerability Gate
+
+Both runtime stages apply the operating system's security updates at build time (`apt-get upgrade` on `eclipse-temurin:25-jre`, `apk upgrade` on `caddy:2-alpine`), and the frontend image compiles Caddy from its release tag with patched Go dependencies (`github.com/klauspost/compress`, `golang.org/x/net`) instead of shipping the prebuilt binary.
+
+This is deliberate: the release is blocked when Trivy finds a fixed `CRITICAL` or `HIGH` vulnerability in either image, and unfixed findings are ignored only through `--ignore-unfixed`. If a release is blocked by a new finding:
+
+1. Trigger a rebuild first. CI resolves the floating base-image tags against the registry, so it picks up a patched base image as soon as one is published.
+2. For a finding in the Caddy binary, raise the pinned dependency versions in the `go get` line of `frontend/Dockerfile`, or raise `CADDY_VERSION` once a fixed Caddy release exists.
+3. Do not add ignore rules for vulnerabilities that already have a fix.
 
 ## Architecture Overview
 
