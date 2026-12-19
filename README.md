@@ -46,17 +46,19 @@ Passwords are hashed using Spring Security 7.2.0's `Argon2PasswordEncoder.defaul
 
 ### Container Images & Vulnerability Gate
 
-Both runtime stages apply the operating system's security updates at build time (`apt-get upgrade` on `eclipse-temurin:25-jre`, `apk upgrade` on `caddy:2-alpine`), and the frontend image compiles Caddy from its release tag with patched Go dependencies (`github.com/klauspost/compress`, `golang.org/x/net`) instead of shipping the prebuilt binary.
+Both runtime stages apply the operating system's security updates at build time (`apt-get upgrade` on `eclipse-temurin:25-jre`, `apk upgrade` on `caddy:2-alpine`), and the frontend image compiles Caddy from its release tag with patched Go dependencies (`github.com/klauspost/compress`, `golang.org/x/net`) instead of shipping the prebuilt binary. The backend image also deletes `/usr/bin/pebble`, a Go binary that the Ubuntu 26.04 base ships outside of any package and that the application never runs: Trivy reports its built-in Go standard library for every new Go CVE, and no `apt-get upgrade` can ever fix that.
 
-This is deliberate: the release is blocked when Trivy finds a fixed `CRITICAL` or `HIGH` vulnerability in either image, and unfixed findings are ignored only through `--ignore-unfixed`. If a release is blocked by a new finding:
+This is deliberate: the release is blocked when Trivy finds a fixed `CRITICAL` or `HIGH` vulnerability in either image, and unfixed findings are ignored only through `--ignore-unfixed`. New findings appear without any change to this repository, because the vulnerability database is updated continuously, so a previously green `main` can turn red on its next push. If a release is blocked by a new finding:
 
-1. Trigger a rebuild first. CI resolves the floating base-image tags against the registry, so it picks up a patched base image as soon as one is published.
-2. For a finding in the Caddy binary, raise the pinned dependency versions in the `go get` line of `frontend/Dockerfile`, or raise `CADDY_VERSION` once a fixed Caddy release exists.
-3. Do not add ignore rules for vulnerabilities that already have a fix.
+1. Trigger a rebuild first. CI resolves the floating base-image tags against the registry, so it picks up a patched base image as soon as one is published. A finding can also be purely a race: the database may list a package fix hours before the Ubuntu archive serves it.
+2. For a finding in the Caddy binary, raise the pinned dependency versions in the `go get` line of `frontend/Dockerfile`, or raise `CADDY_VERSION` once a fixed Caddy release exists. The Go builder image (`golang:1.26-alpine`) must be at or above the fixed Go patch version for this to take effect.
+3. Remove binaries the image does not need instead of shipping them with known vulnerabilities.
+4. Do not add ignore rules for vulnerabilities that already have a fix.
 
 ## Architecture Overview
 
-- **Reverse Proxy & Static Serving (`deploy/Caddyfile`):** Caddy serves the prebuilt Vite SPA and static SEO/legal HTML pages (`/so-funktionierts/`, `/impressum/`, `/datenschutz/`, `/robots.txt`, `/sitemap.xml`), reverse-proxies `/api/*`, `/swagger-ui*`, and `/v3/api-docs*` to `backend:8080`, blocks `/actuator*` with `404`, enables gzip, sets security response headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`), and manages HTTPS for `{$DOMAIN}`.
+- **Reverse Proxy & Static Serving (`deploy/Caddyfile`):** Caddy serves the prebuilt Vite SPA and static SEO/legal HTML pages (`/so-funktionierts/`, `/impressum/`, `/datenschutz/`, `/robots.txt`, `/sitemap.xml`), reverse-proxies `/api/*`, `/swagger-ui*`, and `/v3/api-docs*` to `backend:8080`, blocks `/actuator*` with `404`, enables gzip, sets security response headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`), and manages HTTPS for `{$DOMAIN}`. `robots.txt` and `sitemap.xml` contain `{{env "DOMAIN"}}`, which Caddy renders when it serves them, so their URLs are absolute for the configured domain even though the domain is unknown at image build time.
+- **Deploy & Rollback (`deploy/deploy.sh`):** Pins both images to a full git SHA through `compose.override.yml`, runs `docker compose pull && docker compose up -d`, and polls `http://127.0.0.1:8080/actuator/health/readiness` 30 times every 2 seconds. A failed pull, a failed start (the frontend depends on a healthy backend, so `docker compose up -d` itself fails when the new backend never turns healthy), or a failed readiness check pins the images back to the last healthy SHA, starts it, and exits `1`. `current-sha` is written only after a successful readiness check. The CI job `deploy-script` proves these paths with a fake `docker`, `curl`, and `sleep` (`deploy/deploy.test.sh`).
 - **Modular Monolith (`com.muster.mieterstrom`):** Enforced by ArchUnit (`ArchitectureTest`):
   - `shared` — Berlin `Clock` configuration (with `@Profile("e2e")` clock override excluded from `prod`), RFC 7807 `application/problem+json` error handling.
   - `auth` — Argon2id `DemoUserInitializer`, RS256 JWT (15 min TTL, 30s skew), opaque refresh token rotation + family reuse detection (14-day absolute family expiry, SHA-256 hex, constant-time compare), in-memory per-IP rate limiting.
@@ -114,6 +116,9 @@ npx --yes @redocly/cli@2.91.0 lint openapi/openapi.yaml --config openapi/redocly
 
 # Frontend: Prettier, ESLint (--max-warnings=0), TypeScript strict, Vitest (incl. forbidden-word scan), build
 (cd frontend && npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build)
+
+# deploy.sh deploy and rollback paths against a fake Docker (no server needed)
+bash deploy/deploy.test.sh
 ```
 
 ### Containerized Playwright E2E (Golden Clock `2026-12-11T10:15:00+01:00`)
@@ -144,8 +149,8 @@ Complete these steps before sharing the hosted demo URL externally:
 3. **Provision VPS (minimum 2 GB RAM):** Install Docker Engine + Docker Compose plugin, open inbound ports `80` and `443` only (keep `5432` and `8080` unexposed publicly), and create `/opt/mieterstrom/`.
 4. **Configure DNS:** Point the `A` / `AAAA` record of your target domain to the VPS IP so Caddy can obtain TLS certificates automatically.
 5. **Create `/opt/mieterstrom/.env` (mode `0600`):** Copy `deploy/.env.example` to `/opt/mieterstrom/.env`, `chmod 600 /opt/mieterstrom/.env`, set `DOMAIN`, a strong random `POSTGRES_PASSWORD`, and a freshly generated 2048-bit RSA keypair (`JWT_PRIVATE_KEY_PEM` / `JWT_PUBLIC_KEY_PEM`). Log the VPS into GHCR if images are private.
-6. **Configure GitHub Actions deploy secrets:** Set `VPS_HOST`, `VPS_USER`, and `VPS_SSH_KEY` (dedicated deploy key with access to `/opt/mieterstrom`).
-7. **Verify rollback:** To roll back to any previously published SHA, trigger the **CI** workflow manually via `workflow_dispatch` with `rollback_sha` set to the full git SHA; `deploy/deploy.sh` pins both images, runs `docker compose pull && docker compose up -d`, and verifies `http://127.0.0.1:8080/actuator/health/readiness`.
+6. **Configure GitHub Actions deploy secrets:** Set `VPS_HOST`, `VPS_USER`, and `VPS_SSH_KEY` (dedicated deploy key with access to `/opt/mieterstrom`). Until they exist, the `deploy` job is skipped with a warning, so a green pipeline does not mean the site is online. The same applies to `SONAR_TOKEN`: without it the `sonarcloud` job skips the analysis.
+7. **Verify the first deployment and the rollback:** After the first successful deploy, run `workflow_dispatch` once with `rollback_sha` set to the full git SHA of a previously published version; `deploy/deploy.sh` pins both images, runs `docker compose pull && docker compose up -d`, and verifies `http://127.0.0.1:8080/actuator/health/readiness`. An ordinary deploy that fails to become ready rolls back to the previous healthy SHA by itself and marks the job as failed.
 
 ## License & Attribution
 

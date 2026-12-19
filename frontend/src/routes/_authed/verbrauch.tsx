@@ -366,6 +366,15 @@ function VerbrauchPage() {
             </p>
           ) : null}
 
+          {/* Spec 7.3: the day shows its own rounded energy amount, so the page must say that it
+              is not what the monthly invoice is made of. */}
+          {dayItem ? (
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+              Tagesbeträge sind für sich gerundet. Die Monatsrechnung wird aus dem Verbrauch des ganzen Monats
+              berechnet, nicht aus der Summe der Tagesbeträge.
+            </p>
+          ) : null}
+
           <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Stat label="Verbrauch gesamt" value={formatKwh(activeAggregate.consumptionKwh, 2)} />
             <Stat label="Effektiver Preis" value={formatCt(activeAggregate.effectivePriceGrossCt, 2)} />

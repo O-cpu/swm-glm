@@ -14,7 +14,6 @@ import com.muster.mieterstrom.web.dto.RefreshRequest;
 import com.muster.mieterstrom.web.dto.TokenResponse;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
 import java.time.Duration;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
@@ -54,7 +53,8 @@ public class AuthController implements AuthApi {
             produces = {"application/json", "application/problem+json"})
     public ResponseEntity<TokenResponse> refresh(
             @RequestHeader(value = "X-Token-Delivery", required = false) @Nullable String xTokenDelivery,
-            @Valid @RequestBody(required = false) @Nullable RefreshRequest refreshRequest) {
+            // No bean validation on purpose: spec 11.2 answers any bad refresh token with 401, not 400.
+            @RequestBody(required = false) @Nullable RefreshRequest refreshRequest) {
         boolean bodyDelivery = resolveBodyDelivery(xTokenDelivery);
         String rawRefreshToken = bodyDelivery
                 ? (refreshRequest != null ? refreshRequest.getRefreshToken() : null)
@@ -69,7 +69,7 @@ public class AuthController implements AuthApi {
             produces = {"application/problem+json"})
     public ResponseEntity<Void> logout(
             @RequestHeader(value = "X-Token-Delivery", required = false) @Nullable String xTokenDelivery,
-            @Valid @RequestBody(required = false) @Nullable RefreshRequest refreshRequest) {
+            @RequestBody(required = false) @Nullable RefreshRequest refreshRequest) {
         boolean bodyDelivery = resolveBodyDelivery(xTokenDelivery);
         String rawRefreshToken = bodyDelivery
                 ? (refreshRequest != null ? refreshRequest.getRefreshToken() : null)

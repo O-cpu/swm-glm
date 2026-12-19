@@ -10,4 +10,4 @@ Disallow: /rechnungen
 Disallow: /profil
 Disallow: /support
 
-Sitemap: /sitemap.xml
+Sitemap: https://{{env "DOMAIN" | default "localhost"}}/sitemap.xml

@@ -7,10 +7,9 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * Body variant of the refresh token, read only when the header X-Token-Delivery is "body". Any value that is not a currently valid refresh token is answered with 401 UNAUTHENTICATED.
+ */
 export interface RefreshRequest {
-  /**
-   * @minLength 1
-   * @maxLength 256
-   */
   refreshToken?: string;
 }

@@ -19,6 +19,12 @@
 
 	handle {
 		root * /srv
+		# robots.txt and sitemap.xml must contain absolute URLs, but the domain is only known on
+		# this server (DOMAIN), never at image build time. Caddy fills it in when serving them.
+		@absolute_urls path /robots.txt /sitemap.xml
+		templates @absolute_urls {
+			mime text/plain text/xml application/xml
+		}
 		try_files {path} {path}/index.html /index.html
 		file_server
 	}

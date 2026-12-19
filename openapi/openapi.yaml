@@ -656,11 +656,12 @@ components:
     RefreshRequest:
       type: object
       additionalProperties: false
+      description: >-
+        Body variant of the refresh token, read only when the header X-Token-Delivery is "body".
+        Any value that is not a currently valid refresh token is answered with 401 UNAUTHENTICATED.
       properties:
         refreshToken:
           type: string
-          minLength: 1
-          maxLength: 256
 
     TokenResponse:
       type: object

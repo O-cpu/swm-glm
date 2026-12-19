@@ -42,6 +42,18 @@ jobs:
           name: jacoco-report
           path: backend/build/reports/jacoco/test/jacocoTestReport.xml
 
+  deploy-script:
+    name: Deploy script (failed start, pull, and readiness roll back)
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.rollback_sha != '') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The VPS deploy job cannot run until the operator adds the server secrets, so the rollback
+      # path is proven here with a fake docker/curl instead of staying untested until then.
+      - name: deploy.sh against a fake Docker
+        run: bash deploy/deploy.test.sh
+
   openapi:
     name: OpenAPI lint & Orval drift check
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.rollback_sha != '') }}
@@ -188,7 +200,7 @@ jobs:
 
   images:
     name: Build, scan, SBOM & push SHA images
-    needs: [backend, openapi, frontend, gitleaks, trivy-fs, sonarcloud]
+    needs: [backend, deploy-script, openapi, frontend, gitleaks, trivy-fs, sonarcloud]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:

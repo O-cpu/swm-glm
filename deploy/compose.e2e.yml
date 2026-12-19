@@ -51,6 +51,9 @@ services:
       dockerfile: frontend/Dockerfile
     ports:
       - "127.0.0.1:8081:80"
+    environment:
+      # Only used to render the absolute URLs in robots.txt and sitemap.xml (the e2e site is plain :80).
+      DOMAIN: e2e.mieterstrom.test
     volumes:
       - ./Caddyfile.e2e:/etc/caddy/Caddyfile:ro
     depends_on:

@@ -14,7 +14,7 @@ ARG CADDY_VERSION=v2.11.9
 RUN apk add --no-cache git
 WORKDIR /src
 RUN git clone --depth 1 --branch "${CADDY_VERSION}" https://github.com/caddyserver/caddy.git . \
-    && go get github.com/klauspost/compress@v1.20.2 golang.org/x/net@v0.62.0 \
+    && go get github.com/klauspost/compress@v1.20.2 golang.org/x/net@v0.65.0 \
     && go mod tidy \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /usr/bin/caddy ./cmd/caddy
 

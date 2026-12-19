@@ -35,11 +35,24 @@ test.describe("Static SEO pages, public routes, and security headers", () => {
 
     const robots = await request.get("/robots.txt");
     expect(robots.status()).toBe(200);
-    expect(await robots.text()).toContain("/so-funktionierts/");
+    const robotsTxt = await robots.text();
+    expect(robotsTxt).toContain("Allow: /so-funktionierts/");
+    // Caddy renders the absolute URLs from DOMAIN so search engines get a valid sitemap reference.
+    expect(robotsTxt).toContain("Sitemap: https://e2e.mieterstrom.test/sitemap.xml");
+    expect(robotsTxt).not.toContain("{{");
 
+    // Same for the sitemap itself: exactly the five public URLs, absolute, template fully rendered.
     const sitemap = await request.get("/sitemap.xml");
     expect(sitemap.status()).toBe(200);
-    expect(await sitemap.text()).toContain("/so-funktionierts/");
+    const sitemapXml = await sitemap.text();
+    const locations = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    expect(locations).toEqual([
+      "https://e2e.mieterstrom.test/",
+      "https://e2e.mieterstrom.test/login",
+      "https://e2e.mieterstrom.test/so-funktionierts/",
+      "https://e2e.mieterstrom.test/impressum/",
+      "https://e2e.mieterstrom.test/datenschutz/",
+    ]);
 
     const buildInfo = await request.get("/api/v1/public/build");
     expect(buildInfo.status()).toBe(200);
@@ -102,6 +115,15 @@ test.describe("Mieterstrom portal golden-clock flows (2026-12-11T10:15:00+01:00)
     await expect(page.getByText("Monate 2026")).toBeVisible();
     await page.getByRole("button", { name: "November 2026" }).click();
     await expect(page.getByText("Entspricht Rechnung RE-2026-11.")).toBeVisible();
+
+    // Day level (click the last bar, 30 November): Appendix B day hint, and spec 7.3 requires the
+    // UI to say that the rounded day amounts are not what the monthly invoice is made of.
+    await page.locator(".recharts-bar-rectangle path.recharts-rectangle").nth(29).click();
+    await expect(page.getByRole("heading", { name: "30.11.2026" })).toBeVisible();
+    await expect(
+      page.getByText("Nur Arbeitspreis. Der Grundpreis wird mit der Monatsrechnung berechnet."),
+    ).toBeVisible();
+    await expect(page.getByText("nicht aus der Summe der Tagesbeträge")).toBeVisible();
 
     // Scenario 3: Download November 2026 PDF and verify real %PDF bytes.
     await page.getByRole("link", { name: "Rechnungen" }).first().click();

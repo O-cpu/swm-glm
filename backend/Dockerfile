@@ -23,9 +23,14 @@ RUN ./gradlew :backend:bootJar --no-daemon -x test \
 FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
+# apt-get upgrade: the CI image scan fails on every fixed CRITICAL/HIGH package CVE, so the
+# runtime layer is brought up to date here instead of ignoring findings.
+# /usr/bin/pebble: a Go binary that the Ubuntu 26.04 base ships outside of any package. This image
+# never runs it, and Trivy flags its built-in Go standard library whenever a Go CVE is published.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
+    && rm -f /usr/bin/pebble \
     && groupadd --system --gid 10001 appuser \
     && useradd --system --uid 10001 --gid appuser --no-create-home appuser
 

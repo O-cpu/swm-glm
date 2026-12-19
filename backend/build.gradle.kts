@@ -180,7 +180,8 @@ tasks.jacocoTestReport {
         files(
             classDirectories.files.map {
                 fileTree(it) {
-                    exclude("com/muster/mieterstrom/web/api/**", "com/muster/mieterstrom/web/dto/**")
+                    // Everything OpenAPI Generator writes (interfaces, DTOs, its EnumConverterConfiguration).
+                    exclude("com/muster/mieterstrom/web/api/**", "com/muster/mieterstrom/web/dto/**", "org/openapitools/**")
                 }
             },
         ),

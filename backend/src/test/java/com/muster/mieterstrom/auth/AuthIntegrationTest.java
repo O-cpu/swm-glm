@@ -222,6 +222,33 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void unusableRefreshTokensAre401AndOnlyMalformedJsonIs400() throws Exception {
+        // Spec 11.2: a bad refresh token is 401 UNAUTHENTICATED, whatever makes it bad (never 400).
+        for (String badToken : List.of("", "   ", "not-a-real-token", "x".repeat(300))) {
+            mockMvc.perform(post("/api/v1/auth/refresh")
+                            .header("X-Token-Delivery", "body")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"refreshToken\":\"" + badToken + "\"}"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        }
+
+        mockMvc.perform(post("/api/v1/auth/refresh").header("X-Token-Delivery", "body"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        // Only a body that is not valid JSON at all is 400 BAD_REQUEST.
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .header("X-Token-Delivery", "body")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
     void changePasswordEvaluatesAllFiveBranchesAndLeavesDemoPasswordUnchanged() throws Exception {
         String accessToken = loginAndGetAccessToken();
 

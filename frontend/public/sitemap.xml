@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Absolute URLs are rendered by Caddy from the DOMAIN environment variable (see deploy/Caddyfile). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>/</loc>
+    <loc>https://{{env "DOMAIN" | default "localhost"}}/</loc>
   </url>
   <url>
-    <loc>/login</loc>
+    <loc>https://{{env "DOMAIN" | default "localhost"}}/login</loc>
   </url>
   <url>
-    <loc>/so-funktionierts/</loc>
+    <loc>https://{{env "DOMAIN" | default "localhost"}}/so-funktionierts/</loc>
   </url>
   <url>
-    <loc>/impressum/</loc>
+    <loc>https://{{env "DOMAIN" | default "localhost"}}/impressum/</loc>
   </url>
   <url>
-    <loc>/datenschutz/</loc>
+    <loc>https://{{env "DOMAIN" | default "localhost"}}/datenschutz/</loc>
   </url>
 </urlset>
