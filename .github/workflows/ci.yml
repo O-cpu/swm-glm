@@ -212,7 +212,7 @@ jobs:
           echo "frontend_image=ghcr.io/${OWNER}/mieterstrom-frontend:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build backend image (local load for scan + SBOM)
         uses: docker/build-push-action@v6
