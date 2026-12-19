@@ -136,7 +136,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Run Trivy filesystem vulnerability scan
-        uses: aquasecurity/trivy-action@0.35.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -237,7 +237,7 @@ jobs:
           cache-to: type=gha,scope=frontend,mode=max
 
       - name: Trivy scan backend image
-        uses: aquasecurity/trivy-action@0.35.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: ${{ steps.meta.outputs.backend_image }}
@@ -246,7 +246,7 @@ jobs:
           exit-code: "1"
 
       - name: Trivy scan frontend image
-        uses: aquasecurity/trivy-action@0.35.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: ${{ steps.meta.outputs.frontend_image }}
@@ -255,7 +255,7 @@ jobs:
           exit-code: "1"
 
       - name: Generate CycloneDX SBOM for backend image
-        uses: aquasecurity/trivy-action@0.35.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: ${{ steps.meta.outputs.backend_image }}
