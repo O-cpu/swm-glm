@@ -23,11 +23,18 @@ RUN ./gradlew :backend:bootJar --no-daemon -x test \
 FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
+# CI passes a new value on every run and re-run. The package upgrade below must never come from
+# the build cache: a cached layer keeps the package versions of the day it was built, and the
+# Trivy image scan fails as soon as a fix for one of them is published. Only this layer is
+# rebuilt each run; the builder stage above stays cached.
+ARG PACKAGE_REFRESH=0
+
 # apt-get upgrade: the CI image scan fails on every fixed CRITICAL/HIGH package CVE, so the
 # runtime layer is brought up to date here instead of ignoring findings.
 # /usr/bin/pebble: a Go binary that the Ubuntu 26.04 base ships outside of any package. This image
 # never runs it, and Trivy flags its built-in Go standard library whenever a Go CVE is published.
-RUN apt-get update \
+RUN echo "package refresh ${PACKAGE_REFRESH}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /usr/bin/pebble \

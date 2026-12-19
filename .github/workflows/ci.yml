@@ -233,8 +233,11 @@ jobs:
           file: backend/Dockerfile
           load: true
           tags: ${{ steps.meta.outputs.backend_image }}
+          # PACKAGE_REFRESH changes on every run and re-run, so the apt-get upgrade layer in
+          # backend/Dockerfile is rebuilt instead of replayed from the cache with outdated packages.
           build-args: |
             GIT_COMMIT=${{ steps.meta.outputs.short_sha }}
+            PACKAGE_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
 
@@ -245,6 +248,10 @@ jobs:
           file: frontend/Dockerfile
           load: true
           tags: ${{ steps.meta.outputs.frontend_image }}
+          # Changes on every run and re-run, so the apk upgrade layer in frontend/Dockerfile is
+          # rebuilt instead of replayed from the cache with outdated package versions.
+          build-args: |
+            PACKAGE_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
 
