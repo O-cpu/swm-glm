@@ -9,7 +9,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM golang:1.26-alpine AS caddy-builder
+FROM golang:1.27-alpine AS caddy-builder
 ARG CADDY_VERSION=v2.11.9
 RUN apk add --no-cache git
 WORKDIR /src
